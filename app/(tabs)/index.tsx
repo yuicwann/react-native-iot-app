@@ -1,98 +1,84 @@
 import { Image } from 'expo-image';
 import { Platform, StyleSheet } from 'react-native';
-
+import { useEffect, useState } from 'react';
 import { HelloWave } from '@/components/hello-wave';
 import ParallaxScrollView from '@/components/parallax-scroll-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Link } from 'expo-router';
+import { View } from 'react-native';
+import { Text } from 'react-native';
+import mqtt from "mqtt";
+import { Buffer } from "buffer";
+import { Card } from '@/components/card';
+import { FontAwesome6 } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 
+global.Buffer = Buffer;
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const [count, setCount] = useState<any>(0);
+  const client = mqtt.connect("wss://9c6f47bbae5a4568930df4fc6cc25b39.s1.eu.hivemq.cloud:8884/mqtt", {
+    username: "sikma",
+    password: "Sikma123",
+    reconnectPeriod: 3000,
+    clean: true,
+    protocolVersion: 4, // MQTT v3.1.1
+  });
+  useEffect(() => {
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+
+    client.on("connect", () => {
+      console.log("✅ Connected to HiveMQ via WebSocket!");
+      client.subscribe("esp32/us_sensor", (err) => {
+        if (!err) console.log("Subscribed to esp32/us_sensor");
+      });
+    });
+
+    client.on("message", (topic, message) => {
+      console.log(`📩 Topic: ${topic}, Message: ${message.toString()}`);
+      const data = JSON.parse(message.toString()); // ubah string jadi object
+      console.log("📩 Data parsed:", data);
+      setCount(data);
+    });
+
+    client.on("error", (err) => {
+      console.error("MQTT Error:", err);
+    });
+
+    return () => {
+      if (client.connected) {
+        client.end();
+        console.log('MQTT connection closed');
+      }
+    };
+  }, []);
+
+  return (
+    <View style={styles.container}>
+      {/* <Text style={styles.header}>jarakn sensor : </Text>
+      <Text style={styles.text}>{count} cm</Text> */}
+     <View style={{width:"100%",gap:10}}>
+       <Card title="temperature" icons={FontAwesome6} iconName='temperature-full' value={count.temperature} unit="°C" />
+       <Card title="humidity" icons={Ionicons} iconName='water-outline' value={count.humidity} unit="%" />
+     </View>
+    </View>
+
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
+  container: {
+    flex: 1,
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: 8,
+    paddingHorizontal: 20
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  header: {
+    fontSize: 25,
+    fontWeight: 'bold'
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
+  text: {
+    fontSize: 20,
+    marginTop: 10
+  }
 });
